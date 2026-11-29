@@ -573,3 +573,31 @@ Automatic predictions for live trains remain disabled.
 Verified the panel locally. All 82 tests passed, including checks of
 the reviewed summary and its dashboard display.
 Public deployment verification pending.
+
+### 2026-11-29 — Recovered local development environment
+
+- Cloned the repository into ~/Projects/transit-reliability-lab after iCloud file-access failures affected the Documents copy.
+- Copied and verified 77 raw snapshots and the historical archive.
+- Confirmed the archive matches its originally recorded SHA-256 checksum.
+- Re-ran the November 26 live evaluation: 58 eligible examples,
+  persistence MAE 1.7586 minutes, model MAE 1.9828 minutes.
+- Results match the previous evaluation. Original files remain untouched.
+- Historical final-test prediction scores have not yet been computed.
+
+### 2026-11-29 — Historical final test completed
+
+- Followed the committed final-test protocol.
+- Trained one median-change model on 146,820 eligible examples from
+  November 17–December 5, 2025.
+- Evaluated December 6–7 without retraining between test days.
+- Of 12,728 numeric anchors, 9,388 were eligible; 3,340 lacked a
+  nearby qualifying update.
+- Pooled persistence MAE: 2.7502 minutes.
+- Pooled model MAE: 2.7921 minutes, approximately 1.52% worse.
+- The model improved on December 7 but performed worse on December 6.
+- Development gains did not carry over overall to these reserved dates.
+- All 86 tests passed before scoring.
+- These dates are now evaluated and cannot serve as untouched tests
+  for future changes informed by these results.
+- The existing demo model remains unchanged; automatic live predictions
+  remain disabled.
