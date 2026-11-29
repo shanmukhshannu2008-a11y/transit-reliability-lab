@@ -4,6 +4,7 @@ import json
 import math
 from datetime import date, timedelta
 from pathlib import Path
+from final_test_panel import render_final_test
 
 import streamlit as st
 
@@ -102,9 +103,13 @@ def main():
         "not live arrival forecasts."
     )
     st.info(
-        "Historical development results • Regional rail • "
-        "Not live tracking or verified station-arrival predictions"
+    "Historical development, final-test, and collected live-data results. "
+    "Predictions concern reported delay, not verified station arrivals."
     )
+
+    render_final_test()
+    st.divider()
+    st.header("Historical development results")
 
     try:
         folds = load_report()
@@ -124,7 +129,7 @@ def main():
     second.metric("Eligible examples", f"{total:,}")
     third.metric("Lowest pooled error", f"{pooled_mae(folds, best):.3f} min")
 
-    st.subheader("Overall model comparison")
+    st.subheader("Development model comparison")
     st.caption(
         "MAE is average absolute prediction error. Lower is better. "
         "Pooled scores weight days by their number of examples."
@@ -199,7 +204,7 @@ def main():
     ]
 
     for label, subset in [
-        ("Official result: all 12 days", folds),
+        ("Development result: all 12 days", folds),
         ("Sensitivity check: other 11 days", other_days),
     ]:
         baseline = pooled_mae(subset, "persistence")
@@ -210,9 +215,9 @@ def main():
             f"by {improvement:.2f}% versus persistence."
         )
 
-    st.caption(
-        "November 24 remains in the official evaluation. Excluding it from "
-        "scoring does not remove it from later folds' training history."
+        st.caption(
+        "November 24 remains included in development scoring. Excluding it "
+        "from scoring does not remove it from later folds' training history."
     )
 
     with st.expander("Evaluation method and limitations"):
@@ -223,7 +228,7 @@ def main():
 - The archive omits unchanged reports, so eligible examples are selective.
 - Examples overlap; they are not independent train journeys.
 - Historical route mapping is unresolved: these are not Paoli-only results.
-- December 6–7 remains reserved and unscored.
+- December 6–7 final-test results are reported separately above.
 - These development results do not establish real-world arrival accuracy.
             """
         )

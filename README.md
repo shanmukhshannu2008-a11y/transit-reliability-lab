@@ -1,152 +1,158 @@
-[Open the hosted dashboard](https://transit-reliability-lab-ahxkd8ck4c3wrux6owgwrd.streamlit.app/)
-
-Explore historical model comparisons and selected train-report timelines.
-This dashboard displays development results, not live arrival predictions.
-
 # Transit Reliability Lab
 
-A project investigating transit data quality and arrival reliability,
-starting with SEPTA's Paoli/Thorndale line, which I ride.
+[Open the dashboard](https://transit-reliability-lab-ahxkd8ck4c3wrux6owgwrd.streamlit.app/)
 
-## Current functionality
+Can historical train reports help predict how reported delay changes
+roughly ten minutes later?
 
-- Fetch a snapshot from SEPTA's TrainView API.
-- Save the response with a UTC collection timestamp.
-- Display Paoli/Thorndale train records.
-- Flag missing current stops and an unverified `late` value of 999.
-- Run three basic assertions for the quality-check function.
+I started this project because I ride SEPTA’s Paoli/Thorndale line.
+It combines data collection, quality checks, machine learning,
+time-based evaluation, and an interactive dashboard.
 
-## Run
+The target is later **reported delay**, not verified station arrivals.
 
-Requires Python 3.10 or newer. Live collection uses the standard library; historical analysis requires the optional dependency below.
+## What the results show
 
-python3 collect_snapshot.py
+The median-change model improved on persistence during development,
+but did not outperform it overall on the reserved historical test dates
+or the small collected live-data sample.
 
-Snapshots are saved in data/raw/, which is excluded from Git.
+Persistence predicts that the current reported delay stays unchanged.
 
-## Current limitations
+| Evaluation | Eligible examples | Persistence MAE | Model MAE |
+|---|---:|---:|---:|
+| Historical walk-forward development | 92,474 | 3.0084 min | 2.6952 min |
+| Historical final test: December 6–7, 2025 | 9,388 | 2.7502 min | 2.7921 min |
+| Collected live snapshots: November 26, 2026 | 58 | 1.7586 min | 1.9828 min |
 
-- Collection sessions run locally and require the computer to remain awake.
-- Collection time is not the train observation time.
-- Historical SEPTA developer guidance identifies 999 as cancelled or suspended. The parser treats it as a status rather than a numeric delay; current operational meaning has not been independently confirmed.
-- These records do not establish actual station arrival times.
-- A small median-change regression model has been fitted; broader validation remains outstanding.
+Lower MAE is better. These evaluations use different dates, sampling
+conditions, and fitted-model histories. Historical outcomes are stored
+updates 8–12 minutes later; live outcomes use a 10–12-minute snapshot
+target. Scores across these rows are not directly comparable.
 
-## Next steps
+Automatic model predictions for live trains remain disabled.
 
-Verify feed semantics, compare saved observations, and establish
-a defensible method for measuring arrival outcomes.
+## Historical experiments
 
-## Data source
+The reviewed 2025 regional-rail archive contains 3,505,561 stored reports.
+That is the archive size, not the number of training examples or
+independent journeys.
 
-SEPTA TrainView:
-https://www3.septa.org/api/TrainView/index.php
+Development compared persistence, recent-trend extrapolation,
+median-change regression, and a decision tree using 12 expanding
+walk-forward folds. Each fold trained only on earlier dates.
 
-This is an independent student project, not affiliated with SEPTA.
+The median-change model achieved a 10.41% development MAE reduction
+versus persistence. Excluding November 24 from scoring reduced that
+improvement to 3.71%; that date remained in later folds’ training history.
 
-## Inspect saved snapshots
+![Daily development errors](docs/figures/model_comparison.png)
 
-Pass a train number to examine its records across locally saved snapshots:
+For the final test, one median-change model trained on 146,820 eligible
+examples from November 17–December 5, 2025. It then scored December 6–7
+without retraining between days.
 
-    python3 inspect_snapshots.py 9517
-    python3 inspect_snapshots.py 5300
+Of 12,728 numeric test anchors, 9,388 were eligible and 3,340 lacked a
+nearby qualifying update. The model helped on December 7 but was about
+1.52% worse overall than persistence.
 
-Show usage instructions:
+The protocol was committed before final-test scoring. These dates are
+now evaluated; future changes informed by their results need new
+evaluation data.
 
-    python3 inspect_snapshots.py --help
+- [Final-test protocol](docs/FINAL_TEST_PLAN.md)
+- [Final-test results](docs/HISTORICAL_FINAL_TEST_RESULTS.json)
+- [Walk-forward results](docs/WALK_FORWARD_RESULTS.json)
+- [Historical data review](docs/HISTORICAL_DATA_REVIEW.md)
+- [Project journal](docs/PROJECT_JOURNAL.md)
 
-This reads saved files without contacting SEPTA. Records from different
-dates are separate observations; a train number alone does not identify
-one unique journey across dates.
+## What the dashboard does
 
-## Collect a session
+- Compares historical development and final-test performance.
+- Shows selected train-report timelines and unusual reporting patterns.
+- Demonstrates predictions from a saved model without retraining.
+- Displays evaluation results from locally collected snapshots.
+- Fetches current Paoli/Thorndale reports on request.
 
-Collect three snapshots, waiting 60 seconds after each completed
-attempt before starting the next:
+The manual prediction demo uses the existing December 1–4 model.
+It is separate from the model fitted for the historical final test.
+Current-report displays show observations, not automatic model forecasts.
 
-    python3 collect_session.py --count 3 --interval 60
+## Run locally
 
-The count must be at least 1 and the interval at least 60 seconds.
-Keep the computer awake and the terminal open during collection.
-Press Control+C to stop early.
+Development and CI use Python 3.14.
 
-Failed or timed-out attempts are counted, and the session continues
-to the next attempt. Each collector run has a 45-second timeout.
-Raw snapshots remain excluded from Git.
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-analysis.txt
+.venv/bin/python -m streamlit run dashboard.py
+```
 
-## Historical observed-delay experiment
+The dashboard uses committed reports and the saved demo model.
+It does not require the full historical archive.
 
-The historical pilot covers regional rail, not a verified Paoli/Thorndale subset.
-It forecasts a later **reported delay**, not an actual station arrival.
-The archive omits unchanged updates, so the evaluated sample is conditional on
-having a stored update 8–12 minutes later. See docs/HISTORICAL_DATA_REVIEW.md
-for attribution, download provenance, and source limitations.
+Run tests:
 
-Install optional analysis dependencies in a virtual environment:
+```bash
+.venv/bin/python -m unittest discover -s tests -q
+```
 
-    python3 -m venv .venv
-    .venv/bin/python -m pip install -r requirements-analysis.txt
+## Collect and inspect data
 
-With the reviewed 2025 archive at data/raw/historical-review/2025.parquet:
+```bash
+.venv/bin/python collect_snapshot.py
+.venv/bin/python collect_session.py --count 31 --interval 60
+.venv/bin/python inspect_snapshots.py 9517
+```
 
-    .venv/bin/python audit_historical.py
-    .venv/bin/python baseline_delay.py
-    .venv/bin/python -m unittest discover -s tests -v
+Collection waits 60 seconds after each completed attempt.
+Keep the computer awake and the terminal open.
 
-The persistence baseline predicts that reported delay stays unchanged.
-Development results: December 1–4 MAE 2.658 minutes (34,254 pairs);
-December 5 validation MAE 2.482 minutes (8,238 pairs).
-These are conditional observed-update scores, not arrival accuracy.
-December 6–7 has not been scored. A first median-change regression model is now available (see below).
-Full rules and caveats: docs/EXPERIMENT_PLAN.md.
-Generated reports and downloaded data stay excluded from Git.
+Raw snapshots are saved under `data/raw/`, which is excluded from Git.
+Dashboard fetches are held in session memory rather than saved to this
+collection archive.
 
+## Reproduce evaluations
 
-## First learned model
+Historical analysis requires the reviewed archive at
+`data/raw/historical-review/2025.parquet`.
+See the historical data review for provenance and checksum information.
 
-    .venv/bin/python train_delay_model.py
+```bash
+.venv/bin/python walk_forward.py
+.venv/bin/python tree_model.py
+.venv/bin/python final_test.py
+```
 
-Learns median future delay changes from December 1–4, grouped by current delay
-and the direction of the previous valid report. Sparse groups fall back to
-coarser training groups. December 5 validation uses the same 8,238 examples for
-all methods: persistence MAE 2.4820, delay-only model 2.4416, history model 2.4408
-minutes. The history model reduces error by about 1.7% versus persistence;
-history itself adds almost no improvement over delay alone. This is exploratory
-conditional reported-delay performance, not actual arrival accuracy.
-December 6–7 remains unscored. No hyperparameter search was performed.
-See docs/EXPERIMENT_PLAN.md for feature rules and limitations.
+Re-running the final test reproduces an already examined result;
+it does not create another untouched test.
 
+Live evaluation requires locally collected snapshots:
 
-## Walk-forward development evaluation
+```bash
+.venv/bin/python evaluate_live_session.py --date 2026-11-26
+```
 
-    .venv/bin/python walk_forward.py
+Generated reports are saved under `data/processed/`.
+Selected reviewed reports are committed under `docs/` for the dashboard.
 
-Train from November 17, 2025 through the day preceding each validation date,
-November 24–December 5. Models are fitted afresh with fixed settings. Pooled
-MAE: persistence 3.0084 minutes, delay-only 2.7987, delay-and-history 2.6952.
-The history model wins on 8 of 12 days; improvement is uneven and much comes
-from November 24. These are conditional reported-delay development results,
-not independent final-test or arrival accuracy. December 6–7 remains unscored.
-See docs/WALK_FORWARD_RESULTS.json for daily scores, coverage, and parameters.
+## Limitations
 
+- The historical archive omits unchanged reports, making eligible
+  examples a selective sample.
+- Historical route linkage is unresolved; historical results cover
+  regional rail, not a verified Paoli/Thorndale subset.
+- Collection time is not the source observation timestamp.
+- Special or unknown status codes are not numeric delays.
+- Overlapping examples are not independent train journeys.
+- Two historical weekend test dates and one small live collection date
+  provide limited evidence.
+- Reported delays do not establish actual station arrival times.
 
-## Model comparison
+## Data sources
 
-![Daily model prediction errors](docs/figures/model_comparison.png)
+- [SEPTA TrainView](https://www3.septa.org/api/TrainView/index.php)
+- [Historical archive by William Entriken](https://huggingface.co/datasets/fulldecent/septa-regionalrail-otp),
+  licensed CC BY 4.0. See the data review for attribution and transformations.
 
-Compared four methods on 92,474 eligible examples across 12
-walk-forward development days. Lower error is better.
-
-| Method | Pooled MAE (minutes) |
-|---|---:|
-| Median-change model | 2.6952 |
-| Decision tree | 2.7881 |
-| Persistence | 3.0084 |
-| Recent trend | 5.6724 |
-
-The simpler median-change model performed best overall.
-Its improvement over persistence was 10.41%; excluding November 24
-from scoring reduced that improvement to 3.71%.
-
-These results concern reported delay at observed updates 8–12 minutes
-later, not verified station arrivals. Reserved test dates remain unscored.
+Independent student project; not affiliated with SEPTA.
